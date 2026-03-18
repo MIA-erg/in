@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Night Choices — ECL Sleep Lab</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --ink: #1a1008;
+  --paper: #f5f0e8;
+  --cream: #ede8dc;
+  --warm: #e8dfc8;
+  --accent: #c8401a;
+  --gold: #b8860b;
+  --green: #2d6a4f;
+  --muted: #8a7a6a;
+  --border: rgba(26,16,8,0.12);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'DM Mono', monospace;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Grain texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+}
+
+#app {
+  width: min(520px, 100%);
+  position: relative;
+  z-index: 1;
+}
+
+/* ── SCREENS ── */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── MASTHEAD ── */
+.masthead {
+  text-align: center;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 14px;
+  margin-bottom: 28px;
+}
+.masthead-top {
+  font-size: 9px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.masthead-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(32px, 8vw, 48px);
+  line-height: 1;
+  letter-spacing: -1px;
+}
+.masthead-title em {
+  font-style: italic;
+  color: var(--accent);
+}
+.masthead-sub {
+  font-size: 9px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+/* ── RULE LINES ── */
+.rule {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+.rule-heavy {
+  border: none;
+  border-top: 2px solid var(--ink);
+  margin: 20px 0;
+}
+
+/* ── SCENARIO CARD ── */
+.scenario-box {
+  border: 1px solid var(--ink);
+  padding: 20px;
+  margin-bottom: 20px;
+  position: relative;
+  background: var(--cream);
+}
+.scenario-box::before {
+  content: attr(data-num);
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  background: var(--paper);
+  padding: 0 8px;
+  font-size: 9px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-family: 'DM Mono', monospace;
+}
+.scenario-time {
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.scenario-text {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(17px, 4vw, 21px);
+  line-height: 1.35;
+  margin-bottom: 6px;
+}
+.scenario-context {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+/* ── CHOICES ── */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.choice-btn {
+  background: transparent;
+  border: 1px solid var(--ink);
+  padding: 13px 16px;
+  cursor: pointer;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--ink);
+  text-align: left;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.5;
+  position: relative;
+  overflow: hidden;
+}
+.choice-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+  z-index: 0;
+}
+.choice-btn:hover::after { transform: scaleX(1); }
+.choice-btn:hover { color: var(--paper); }
+.choice-btn span { position: relative; z-index: 1; }
+.choice-key {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  transition: color 0.15s, border-color 0.15s;
+  margin-top: 2px;
+}
+.choice-btn:hover .choice-key { color: var(--paper); border-color: rgba(255,255,255,0.3); }
+
+.choice-btn.selected-good {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+  pointer-events: none;
+}
+.choice-btn.selected-bad {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  pointer-events: none;
+}
+.choice-btn.selected-neutral {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: white;
+  pointer-events: none;
+}
+.choice-btn.unselected {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.choice-btn.selected-good::after,
+.choice-btn.selected-bad::after,
+.choice-btn.selected-neutral::after { display: none; }
+
+/* ── VERDICT BOX ── */
+.verdict-box {
+  border-left: 3px solid var(--accent);
+  padding: 14px 16px;
+  background: var(--warm);
+  margin-bottom: 16px;
+  display: none;
+}
+.verdict-box.show { display: block; }
+.verdict-label {
+  font-size: 8px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.verdict-label.good { color: var(--green); }
+.verdict-label.bad { color: var(--accent); }
+.verdict-label.neutral { color: var(--gold); }
+.verdict-text {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.verdict-science {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 8px;
+  line-height: 1.7;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+/* ── NEXT BTN ── */
+.next-btn {
+  width: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  padding: 14px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  display: none;
+}
+.next-btn:hover { opacity: 0.8; }
+.next-btn.show { display: block; }
+
+/* ── PROGRESS ── */
+.progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.progress-dots { display: flex; gap: 5px; }
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: transparent;
+  transition: all 0.3s;
+}
+.dot.done { background: var(--ink); border-color: var(--ink); }
+.dot.good { background: var(--green); border-color: var(--green); }
+.dot.bad { background: var(--accent); border-color: var(--accent); }
+.dot.neutral { background: var(--gold); border-color: var(--gold); }
+.progress-text { font-size: 9px; letter-spacing: 2px; color: var(--muted); }
+
+/* ── START SCREEN ── */
+.intro-box {
+  border: 2px solid var(--ink);
+  padding: 24px;
+  margin: 24px 0;
+  text-align: center;
+}
+.intro-big {
+  font-family: 'DM Serif Display', serif;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.intro-big em { font-style: italic; color: var(--accent); }
+.intro-small {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.8;
+  letter-spacing: 0.5px;
+}
+.tag-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.tag {
+  font-size: 8px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  color: var(--muted);
+}
+
+/* ── RESULT SCREEN ── */
+.result-header {
+  text-align: center;
+  padding: 24px 0 20px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 24px;
+}
+.result-type {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(28px, 7vw, 40px);
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+.result-type em { font-style: italic; color: var(--accent); }
+.result-subtitle { font-size: 10px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+
+.analysis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  margin-bottom: 20px;
+}
+.analysis-cell {
+  background: var(--paper);
+  padding: 14px 10px;
+  text-align: center;
+}
+.analysis-val {
+  font-family: 'DM Serif Display', serif;
+  font-size: 28px;
+  line-height: 1;
+}
+.analysis-lbl {
+  font-size: 8px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.profile-box {
+  border: 1px solid var(--ink);
+  padding: 20px;
+  background: var(--cream);
+  margin-bottom: 16px;
+}
+.profile-title {
+  font-size: 8px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.profile-text {
+  font-family: 'DM Serif Display', serif;
+  font-size: 16px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.profile-detail {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.science-box {
+  background: var(--warm);
+  border-left: 3px solid var(--gold);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.science-title {
+  font-size: 8px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.science-text {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+.choices-replay {
+  margin-bottom: 20px;
+}
+.replay-title {
+  font-size: 8px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.replay-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  align-items: flex-start;
+}
+.replay-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.replay-q { color: var(--muted); flex: 1; line-height: 1.5; }
+.replay-a { font-size: 10px; color: var(--ink); flex: 1; line-height: 1.5; }
+
+.restart-btn {
+  width: 100%;
+  background: transparent;
+  border: 2px solid var(--ink);
+  padding: 14px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+.restart-btn:hover { background: var(--ink); color: var(--paper); }
+
+/* ── ANIM ── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scenario-box, .choices, .verdict-box { animation: fadeIn 0.3s ease forwards; }
+
+/* ECL watermark */
+.watermark {
+  text-align: center;
+  font-size: 8px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--border);
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ START ══ -->
+<div class="screen active" id="screen-start">
+  <div class="masthead">
+    <div class="masthead-top">École Centrale de Lyon · Sleep Lab</div>
+    <div class="masthead-title">Night <em>Choices</em></div>
+    <div class="masthead-sub">A behavioural science experiment</div>
+  </div>
+
+  <div class="intro-box">
+    <div class="intro-big">
+      It's <em>11pm</em>. Exam tomorrow.<br>
+      What do you actually do?
+    </div>
+    <div class="intro-small">
+      8 real scenarios. No right or wrong answers.<br>
+      At the end, science tells you what your choices reveal<br>
+      about your sleep behaviour — and what it costs you.
+    </div>
+  </div>
+
+  <div class="tag-row">
+    <span class="tag">8 scenarios</span>
+    <span class="tag">2 min</span>
+    <span class="tag">scientific analysis</span>
+    <span class="tag">ECL culture</span>
+  </div>
+
+  <button class="next-btn show" onclick="startGame()" style="display:block">
+    Begin the night →
+  </button>
+
+  <div class="watermark">ECL Journalism Project · The Myth of the All-Nighter · 2026</div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="screen" id="screen-game">
+  <div class="masthead">
+    <div class="masthead-top">Night Choices · Sleep Lab</div>
+    <div class="masthead-title">Night <em>Choices</em></div>
+  </div>
+
+  <div class="progress-row">
+    <div class="progress-dots" id="progress-dots"></div>
+    <div class="progress-text" id="progress-text">SCENARIO 1 / 8</div>
+  </div>
+
+  <div class="scenario-box" id="scenario-box" data-num="SCENARIO 01">
+    <div class="scenario-time" id="scenario-time">23:00</div>
+    <div class="scenario-text" id="scenario-text">Loading...</div>
+    <div class="scenario-context" id="scenario-context"></div>
+  </div>
+
+  <div class="choices" id="choices-container"></div>
+
+  <div class="verdict-box" id="verdict-box">
+    <div class="verdict-label" id="verdict-label">Verdict</div>
+    <div class="verdict-text" id="verdict-text"></div>
+    <div class="verdict-science" id="verdict-science"></div>
+  </div>
+
+  <button class="next-btn" id="next-btn" onclick="nextScenario()">Next scenario →</button>
+</div>
+
+<!-- ══ RESULT ══ -->
+<div class="screen" id="screen-result">
+  <div class="masthead">
+    <div class="masthead-top">Your Sleep Profile · ECL Sleep Lab</div>
+    <div class="masthead-title">Night <em>Choices</em></div>
+  </div>
+
+  <div class="result-header">
+    <div class="result-type" id="result-type">The <em>Pragmatist</em></div>
+    <div class="result-subtitle" id="result-subtitle">sleep profile · behavioural analysis</div>
+  </div>
+
+  <div class="analysis-grid">
+    <div class="analysis-cell">
+      <div class="analysis-val" id="stat-smart" style="color:var(--green)">0</div>
+      <div class="analysis-lbl">Smart calls</div>
+    </div>
+    <div class="analysis-cell">
+      <div class="analysis-val" id="stat-risky" style="color:var(--accent)">0</div>
+      <div class="analysis-lbl">Risky calls</div>
+    </div>
+    <div class="analysis-cell">
+      <div class="analysis-val" id="stat-mixed" style="color:var(--gold)">0</div>
+      <div class="analysis-lbl">Mixed calls</div>
+    </div>
+  </div>
+
+  <div class="profile-box">
+    <div class="profile-title">Your Profile</div>
+    <div class="profile-text" id="profile-text">Loading...</div>
+    <div class="profile-detail" id="profile-detail">Loading...</div>
+  </div>
+
+  <div class="science-box">
+    <div class="science-title">⚗ What science says about you</div>
+    <div class="science-text" id="science-text">Loading...</div>
+  </div>
+
+  <div class="choices-replay">
+    <div class="replay-title">Your choices tonight</div>
+    <div id="replay-list"></div>
+  </div>
+
+  <button class="restart-btn" onclick="resetGame()">← Play again</button>
+  <div class="watermark">ECL Journalism Project · The Myth of the All-Nighter · 2026</div>
+</div>
+
+</div>
+
+<script>
+const SCENARIOS = [
+  {
+    time: "23:00",
+    num: "SCENARIO 01",
+    text: "Exam at 8am. You haven't started revising. What do you do?",
+    context: "It's the night before. Your notes are open. Your phone is right there.",
+    choices: [
+      { text: "Pull a full all-nighter. Cover everything.", type: "bad", key: "A" },
+      { text: "Revise 2h, sleep by 1am. Prioritise key topics.", type: "good", key: "B" },
+      { text: "Panic-scroll for an hour, then start.", type: "bad", key: "C" },
+      { text: "Sleep now. Trust what you already know.", type: "neutral", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Focused revision + sleep is the proven formula.", science: "Sleep after studying consolidates memories by up to 40%. 2 focused hours > 8 distracted ones. Your prefrontal cortex stays functional for the exam." },
+      bad:  { label: "Risky call", text: "All-nighters feel productive but backfire hard in technical exams.", science: "After 19h awake, working memory drops 30% and error rates triple. For a thermodynamics exam, this is the worst possible state." },
+      neutral: { label: "Bold call", text: "Riskier than it sounds — but not always wrong.", science: "If you've been studying regularly, sleep is genuinely the best prep. But for 90% of students, this is denial, not strategy." }
+    }
+  },
+  {
+    time: "23:45",
+    num: "SCENARIO 02",
+    text: "It's Thursday. Rewass starts now. Exam Monday.",
+    context: "Your friends are going. You have the whole weekend to revise.",
+    choices: [
+      { text: "Go. Weekend is for studying anyway.", type: "good", key: "A" },
+      { text: "Skip it. Not worth the risk.", type: "neutral", key: "B" },
+      { text: "Go, stay until 5am, sleep all Friday.", type: "bad", key: "C" },
+      { text: "Go for 2h then leave. Best of both.", type: "good", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Social recovery is real. The Rewass paradox is documented.", science: "Students who attend social events report better mood and lower anxiety the next day — both of which improve learning retention. The key is protecting the days after." },
+      bad:  { label: "Risky call", text: "Sleeping all Friday cancels out the weekend advantage.", science: "Sleeping until 3pm shifts your circadian rhythm, making it harder to study effectively Saturday. You lose 1.5 study days, not 0." },
+      neutral: { label: "Cautious call", text: "Skipping avoids risk but misses real benefits.", science: "Social isolation during stress periods increases cortisol, which directly impairs memory consolidation. Sometimes going out IS the smarter study strategy." }
+    }
+  },
+  {
+    time: "00:30",
+    num: "SCENARIO 03",
+    text: "You've been staring at the same page for 45 minutes. Nothing is going in.",
+    context: "You're tired. The words blur. You feel like stopping would be giving up.",
+    choices: [
+      { text: "Push through. Suffering = effort.", type: "bad", key: "A" },
+      { text: "Take a 20-min nap. Set an alarm.", type: "good", key: "B" },
+      { text: "Make coffee. Keep going.", type: "neutral", key: "C" },
+      { text: "Stop. Go to sleep for real.", type: "good", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Your brain is telling you something. Listening is not weakness.", science: "A 20-min nap restores alertness for 2–3 hours. Stopping and sleeping 6h produces more exam-ready memory than 6h of exhausted reading." },
+      bad:  { label: "Risky call", text: "Persistence without comprehension is just ritual, not studying.", science: "When tired, the hippocampus — responsible for memory formation — shows 30% reduced activity. You are reading but not storing anything." },
+      neutral: { label: "Mixed call", text: "Caffeine delays the crash but doesn't fix the underlying problem.", science: "Caffeine blocks adenosine receptors to mask tiredness but doesn't restore cognitive function. It buys ~90 minutes before the crash is worse." }
+    }
+  },
+  {
+    time: "01:15",
+    num: "SCENARIO 04",
+    text: "Your flatmate is doing an all-nighter too. They suggest studying together all night.",
+    context: "More fun. But also more distraction. And it's already 1am.",
+    choices: [
+      { text: "Yes. Misery loves company.", type: "bad", key: "A" },
+      { text: "Study together until 2am, then both sleep.", type: "good", key: "B" },
+      { text: "No. You study better alone.", type: "neutral", key: "C" },
+      { text: "Agree but end up just talking.", type: "bad", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Social studying with a deadline is one of the most effective methods.", science: "Teaching concepts to someone else (the Feynman technique) increases retention by up to 50%. With a hard stop at 2am, this is a high-quality revision session." },
+      bad:  { label: "Risky call", text: "Two exhausted people don't make one alert one.", science: "Group fatigue is contagious — studies show cognitive performance drops faster in social settings when both parties are sleep-deprived. And talking until 4am is not studying." },
+      neutral: { label: "Fair call", text: "Knowing your study style is actually good self-awareness.", science: "Introverted learners do score higher in solo sessions. The real question is whether 'alone at 1am' is studying or procrastinating with extra steps." }
+    }
+  },
+  {
+    time: "02:00",
+    num: "SCENARIO 05",
+    text: "You discover 3 chapters you haven't studied. Exam is in 6 hours.",
+    context: "Panic. Your heart is racing. You have choices to make fast.",
+    choices: [
+      { text: "Skim all 3. Cover the surface of everything.", type: "neutral", key: "A" },
+      { text: "Pick 1 chapter, master it. Skip the other 2.", type: "good", key: "B" },
+      { text: "Abandon studying. Sleep now.", type: "good", key: "C" },
+      { text: "Read all night. No sleep at all.", type: "bad", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Depth beats breadth when time is short. Or sleep beats both.", science: "At 2am, you retain ~20% of what you read. One mastered topic is worth more than three half-understood ones. And 4h sleep at this point restores enough function to recall what you already know." },
+      bad:  { label: "Risky call", text: "Reading 3 chapters without sleep is the worst of all options.", science: "Zero sleep + new complex material = near-zero retention. Research shows students who sleep 4h outperform those who study all night on recall tests the next morning." },
+      neutral: { label: "Mixed call", text: "Skimming everything feels safe but is cognitively dishonest.", science: "Surface reading at 2am creates an illusion of knowledge — you recognise the words but can't retrieve the concepts. This is why students are shocked when they blank during an exam." }
+    }
+  },
+  {
+    time: "02:50",
+    num: "SCENARIO 06",
+    text: "You check your phone 'for 5 minutes'. It's been 40 minutes.",
+    context: "Instagram. Memes. A very long thread about nothing. You know this feeling.",
+    choices: [
+      { text: "Put the phone in another room. Immediately.", type: "good", key: "A" },
+      { text: "5 more minutes. Then I'll really stop.", type: "bad", key: "B" },
+      { text: "Accept you're done for the night. Sleep.", type: "neutral", key: "C" },
+      { text: "Use your phone as a timer app only.", type: "good", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Physical distance is the only reliable solution to phone distraction.", science: "Studies show placing a phone outside the room (not just face-down) increases cognitive capacity by 20%. The mere presence of a phone consumes working memory even when not in use." },
+      bad:  { label: "Risky call", text: "'5 more minutes' at 2am always becomes 45.", science: "Dopamine loops from social media are especially potent when you're sleep-deprived — your impulse control (prefrontal cortex) is already compromised, making it neurologically harder to stop." },
+      neutral: { label: "Honest call", text: "Recognising when you're done is underrated self-knowledge.", science: "Forced studying with zero focus has negative returns — it creates false memories ('I studied that') while retaining nothing. Sleep is genuinely the better choice here." }
+    }
+  },
+  {
+    time: "03:40",
+    num: "SCENARIO 07",
+    text: "It's 3:40am. You could sleep 3h or keep going until the exam.",
+    context: "3h is little. But it's something. Your call.",
+    choices: [
+      { text: "Sleep 3h. Every hour counts.", type: "good", key: "A" },
+      { text: "Keep going. Already this far.", type: "bad", key: "B" },
+      { text: "Sleep 90 min — one full REM cycle.", type: "good", key: "C" },
+      { text: "Energy drink and a cold shower.", type: "bad", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Even 90 minutes of sleep is scientifically transformative at this stage.", science: "One complete sleep cycle (90 min) includes REM sleep where memory consolidation peaks. Students who sleep even briefly before exams outperform those who don't on recall tasks." },
+      bad:  { label: "Risky call", text: "This is where all-nighters become genuinely dangerous for performance.", science: "After 20+ hours awake, error rates in logical reasoning tasks increase by 50%. An energy drink raises heart rate but cannot restore prefrontal cortex function. You will feel alert but perform poorly." },
+      neutral: { label: "Risky call", text: "Cold showers boost alertness for 15 minutes. The exam is 4 hours long.", science: "Physiological stimulation (cold, caffeine, standing) creates the sensation of alertness without the cognitive restoration. Your brain knows the difference even when you don't." }
+    }
+  },
+  {
+    time: "04:30",
+    num: "SCENARIO 08",
+    text: "Exam in 90 minutes. How do you spend the last stretch?",
+    context: "The night is over. What you do now actually matters.",
+    choices: [
+      { text: "Cram as much as possible. Last chance.", type: "bad", key: "A" },
+      { text: "Light review of key formulas only. Then walk in.", type: "good", key: "B" },
+      { text: "Eat a real breakfast. No screens.", type: "good", key: "C" },
+      { text: "Panic-text classmates asking what's on the exam.", type: "bad", key: "D" },
+    ],
+    verdicts: {
+      good: { label: "Smart call", text: "Calm preparation before an exam genuinely outperforms last-minute cramming.", science: "Glucose from a proper breakfast directly fuels the hippocampus. Light review activates existing memory traces without overwriting them with half-understood new information." },
+      bad:  { label: "Risky call", text: "New information 90 minutes before an exam interferes with what you already know.", science: "Proactive interference: cramming at the last minute can actually suppress recall of older, better-consolidated memories. You risk replacing solid knowledge with fragile fragments." },
+      neutral: { label: "Human call", text: "Panic-texting is universal. But it statistically makes things worse.", science: "Reading classmates' anxiety before an exam elevates cortisol, which directly impairs short-term memory retrieval — particularly for complex reasoning tasks." }
+    }
+  }
+];
+
+let state = { q: 0, answers: [], smart: 0, risky: 0, mixed: 0 };
+
+function startGame() {
+  showScreen('game');
+  state = { q: 0, answers: [], smart: 0, risky: 0, mixed: 0 };
+  buildDots();
+  renderScenario();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function buildDots() {
+  const dots = document.getElementById('progress-dots');
+  dots.innerHTML = '';
+  SCENARIOS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = 'dot-' + i;
+    dots.appendChild(d);
+  });
+}
+
+function renderScenario() {
+  const s = SCENARIOS[state.q];
+  document.getElementById('scenario-box').setAttribute('data-num', s.num);
+  document.getElementById('scenario-time').textContent = s.time;
+  document.getElementById('scenario-text').textContent = s.text;
+  document.getElementById('scenario-context').textContent = s.context;
+  document.getElementById('progress-text').textContent = `SCENARIO ${state.q+1} / ${SCENARIOS.length}`;
+
+  const verdict = document.getElementById('verdict-box');
+  verdict.className = 'verdict-box';
+  document.getElementById('next-btn').className = 'next-btn';
+
+  const container = document.getElementById('choices-container');
+  container.innerHTML = '';
+  s.choices.forEach((ch, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="choice-key">${ch.key}</span><span>${ch.text}</span>`;
+    btn.onclick = () => choose(i, ch.type);
+    container.appendChild(btn);
+  });
+}
+
+function choose(idx, type) {
+  const s = SCENARIOS[state.q];
+  const chosen = s.choices[idx];
+  const buttons = document.querySelectorAll('.choice-btn');
+
+  buttons.forEach((btn, i) => {
+    if (i === idx) {
+      if (type === 'good') btn.className = 'choice-btn selected-good';
+      else if (type === 'bad') btn.className = 'choice-btn selected-bad';
+      else btn.className = 'choice-btn selected-neutral';
+    } else {
+      btn.className = 'choice-btn unselected';
+    }
+  });
+
+  const vdata = s.verdicts[type];
+  const vbox = document.getElementById('verdict-box');
+  const vlbl = document.getElementById('verdict-label');
+  vlbl.textContent = vdata.label;
+  vlbl.className = 'verdict-label ' + type;
+  document.getElementById('verdict-text').textContent = vdata.text;
+  document.getElementById('verdict-science').textContent = '⚗ ' + vdata.science;
+  vbox.className = 'verdict-box show';
+
+  state.answers.push({
+    q: s.text,
+    choice: chosen.text,
+    type,
+    time: s.time
+  });
+
+  if (type === 'good') state.smart++;
+  else if (type === 'bad') state.risky++;
+  else state.mixed++;
+
+  const dot = document.getElementById('dot-' + state.q);
+  dot.className = 'dot ' + type;
+
+  document.getElementById('next-btn').className = 'next-btn show';
+}
+
+function nextScenario() {
+  state.q++;
+  if (state.q >= SCENARIOS.length) {
+    showResult();
+  } else {
+    renderScenario();
+    document.getElementById('app').scrollTo(0,0);
+    window.scrollTo(0,0);
+  }
+}
+
+function showResult() {
+  showScreen('result');
+
+  document.getElementById('stat-smart').textContent = state.smart;
+  document.getElementById('stat-risky').textContent = state.risky;
+  document.getElementById('stat-mixed').textContent = state.mixed;
+
+  const profiles = [
+    {
+      min_smart: 6,
+      type: 'The <em>Sleeper</em>',
+      subtitle: 'evidence-based · self-aware',
+      text: 'You already know what science takes years to prove. Sleep is not laziness — it\'s strategy.',
+      detail: 'Your choices consistently protected sleep and recognised when pushing further would be counterproductive. You are the rare student who treats rest as preparation, not surrender.',
+      science: 'Your pattern matches what researchers call "sleep-positive" behaviour. Students in this category score 23% higher on average in technical exams compared to all-nighters, according to a 2019 Stanford study. Your instinct to stop and sleep is the single most evidence-backed study technique that exists.'
+    },
+    {
+      min_smart: 4,
+      type: 'The <em>Pragmatist</em>',
+      subtitle: 'rational · sometimes reckless',
+      text: 'You make mostly good calls, but the pressure gets to you sometimes. You know better than you act.',
+      detail: 'You have solid self-awareness — you recognised several traps. But in high-stress moments you still chose short-term comfort (one more hour, one more coffee) over long-term strategy. The gap between what you know and what you do is where your performance is lost.',
+      science: 'This is the most common profile in engineering students. Research on "intention-behaviour gap" in sleep habits shows that students who know the science of sleep but don\'t act on it perform no better than those who don\'t know it at all. Knowing is not enough — you need a system.'
+    },
+    {
+      min_smart: 2,
+      type: 'The <em>Martyr</em>',
+      subtitle: 'hardworking · self-defeating',
+      text: 'You associate effort with suffering. A night of pain feels more legitimate than a night of sleep.',
+      detail: 'Your choices consistently prioritised visible effort over effective strategy. Staying up feels like dedication. Sleeping feels like giving up. This is the core of the all-nighter myth — and it is costing you real marks.',
+      science: 'The "effort = worth" cognitive bias is extremely common in grandes écoles culture. Research specifically on French engineering students (CNRS, 2021) shows that students with the highest self-reported study hours have no better grades — but significantly higher anxiety and burnout rates. Productivity is not the same as hours spent awake.'
+    },
+    {
+      min_smart: 0,
+      type: 'The <em>Survivor</em>',
+      subtitle: 'chaotic · resilient',
+      text: 'You have survived this far on willpower alone. Imagine what you could do with sleep.',
+      detail: 'Your choices this night were consistently high-risk. You pushed through fatigue, chose caffeine over rest, and trusted panic over planning. You are not failing — you are just making everything harder than it needs to be.',
+      science: 'Chronic partial sleep deprivation (the pattern your choices suggest) has cumulative effects: after 5 nights of under-6h sleep, cognitive performance is equivalent to 48h of total sleep deprivation. The scary part: you stop noticing the impairment. You feel fine. You are not fine.'
+    }
+  ];
+
+  let profile = profiles[profiles.length - 1];
+  for (const p of profiles) {
+    if (state.smart >= p.min_smart) { profile = p; break; }
+  }
+
+  document.getElementById('result-type').innerHTML = profile.type;
+  document.getElementById('result-subtitle').textContent = profile.subtitle;
+  document.getElementById('profile-text').innerHTML = profile.text;
+  document.getElementById('profile-detail').textContent = profile.detail;
+  document.getElementById('science-text').textContent = profile.science;
+
+  const list = document.getElementById('replay-list');
+  list.innerHTML = '';
+  state.answers.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'replay-item';
+    const dotColor = a.type === 'good' ? 'var(--green)' : a.type === 'bad' ? 'var(--accent)' : 'var(--gold)';
+    div.innerHTML = `
+      <div class="replay-dot" style="background:${dotColor}"></div>
+      <div class="replay-q">${a.time} — ${a.q.substring(0,40)}...</div>
+      <div class="replay-a">${a.choice.substring(0,40)}...</div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function resetGame() { showScreen('start'); }
+</script>
+</body>
+</html>
